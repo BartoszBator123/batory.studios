@@ -16,6 +16,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Minus,
+  Square,
+  Star,
 } from 'lucide-react';
 import { Language } from '../types';
 
@@ -29,14 +32,33 @@ type SceneId = 'search' | 'results' | 'message' | 'devices';
 
 interface SearchResultItem {
   id: string;
+  siteName: string;
   urlMain: string;
   urlPath: string;
-  siteLine?: string;
   title: string;
   snippet: string;
-  showFavicon?: boolean;
+  snippetBold?: string[];
   isPrimary?: boolean;
 }
+
+const renderHighlightedSnippet = (snippet: string, boldTerms?: string[]) => {
+  if (!boldTerms || boldTerms.length === 0) return snippet;
+  const escaped = boldTerms
+    .filter(Boolean)
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (escaped.length === 0) return snippet;
+  const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+  const parts = snippet.split(regex);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <strong key={idx} className="font-semibold text-[#dadce0]">
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+};
 
 const SEARCH_CONTENT: Record<
   Language,
@@ -70,30 +92,34 @@ const SEARCH_CONTENT: Record<
     results: [
       {
         id: 'main',
+        siteName: 'Batory Studios',
         urlMain: 'https://batory.studios',
-        urlPath: '› tworzenie-stron',
-        siteLine: 'batory.studios › Strony internetowe',
-        title: 'Batory Studios – Szybkie i estetyczne strony internetowe | Agencja Web',
+        urlPath: ' › tworzenie-stron',
+        title: 'Batory Studios – Szybkie i estetyczne strony internetowe',
         snippet:
-          'Masz problem? Właśnie znalazłeś jego rozwiązanie. Strona internetowa to nie tylko dodatek do twojego projektu. To przede wszystkim jeden z filarów do dalszego rozwoju. Tworzymy szybkie i estetyczne witryny, które zachwycają designem i szybkością działania...',
-        showFavicon: true,
+          'Projektujemy szybkie i estetyczne strony internetowe, które łączą minimalizm z wysoką wydajnością. Indywidualne realizacje dopasowane do Twojej marki i celów biznesowych.',
+        snippetBold: ['szybkie i estetyczne strony internetowe'],
         isPrimary: true,
       },
       {
         id: 'portfolio',
-        urlMain: 'https://www.batory.studios',
-        urlPath: '› portfolio',
-        title: 'Szybkie i estetyczne strony www - batory.studios',
+        siteName: 'Batory Studios',
+        urlMain: 'https://batory.studios',
+        urlPath: ' › realizacje',
+        title: 'Realizacje – Nowoczesne i szybkie strony WWW',
         snippet:
-          'Estetyczny design połączony z technicznym mistrzostwem. Sprawdź, dlaczego nasze realizacje osiągają najwyższe wyniki w Google PageSpeed Insights i przyciągają klientów.',
+          'Zobacz wybrane projekty: responsywne strony internetowe, świetne wyniki PageSpeed Insights i dopracowana estetyka na komputerach oraz telefonach.',
+        snippetBold: ['strony internetowe', 'estetyka'],
       },
       {
         id: 'blog',
+        siteName: 'Batory Studios',
         urlMain: 'https://batory.studios',
-        urlPath: '› blog',
-        title: 'Jak stworzyć szybką i estetyczną stronę internetową? – Batory Studios',
+        urlPath: ' › blog',
+        title: 'Jak tworzyć szybkie i estetyczne strony internetowe?',
         snippet:
-          'Praktyczny przewodnik po nowoczesnych technologiach webowych, minimalizmie i optymalizacji ładowania, które realnie zwiększają konwersję Twojego biznesu.',
+          'Praktyczne wskazówki dotyczące typografii, kontrastów oraz optymalizacji ładowania, dzięki którym strona przyciąga uwagę i działa błyskawicznie.',
+        snippetBold: ['strona', 'optymalizacji ładowania'],
       },
     ],
   },
@@ -112,30 +138,34 @@ const SEARCH_CONTENT: Record<
     results: [
       {
         id: 'main',
+        siteName: 'Batory Studios',
         urlMain: 'https://batory.studios',
-        urlPath: '› web-development',
-        siteLine: 'batory.studios › Websites',
-        title: 'Batory Studios – Fast and aesthetic websites | Web Agency',
+        urlPath: ' › web-development',
+        title: 'Batory Studios – Fast and aesthetic websites',
         snippet:
-          'Have a problem? You just found the solution. A website is not just an add-on to your project. Above all, it is one of the pillars for further growth. We craft fast and aesthetic websites designed for clarity and performance...',
-        showFavicon: true,
+          'We design fast and aesthetic websites that combine minimalist clarity with high performance. Custom web builds tailored to your brand and business goals.',
+        snippetBold: ['fast and aesthetic websites'],
         isPrimary: true,
       },
       {
         id: 'portfolio',
-        urlMain: 'https://www.batory.studios',
-        urlPath: '› portfolio',
-        title: 'Fast and aesthetic websites - batory.studios',
+        siteName: 'Batory Studios',
+        urlMain: 'https://batory.studios',
+        urlPath: ' › portfolio',
+        title: 'Selected Work – Fast & Minimal Websites',
         snippet:
-          'Aesthetic design paired with technical precision. See why our builds consistently score at the top of Google PageSpeed Insights and turn visitors into clients.',
+          'Explore selected web projects featuring responsive layouts, top PageSpeed Insights scores, and refined aesthetic craft across desktop and mobile.',
+        snippetBold: ['web projects', 'aesthetic'],
       },
       {
         id: 'blog',
+        siteName: 'Batory Studios',
         urlMain: 'https://batory.studios',
-        urlPath: '› blog',
-        title: 'How to build a fast and aesthetic website? – Batory Studios',
+        urlPath: ' › blog',
+        title: 'How to Build Fast and Aesthetic Websites',
         snippet:
-          'A practical guide to modern web engineering, minimalist layouts, and load-time optimization that measurably improve business conversions.',
+          'Practical notes on typography, contrast, and load optimization so your website feels instant and leaves a lasting visual impression on every visitor.',
+        snippetBold: ['website', 'load optimization'],
       },
     ],
   },
@@ -259,24 +289,21 @@ const MESSAGE_SCENE_CONTENT: Record<
 
 const ArrowCursorSvg: React.FC = () => (
   <svg
-    width="15"
-    height="22"
-    viewBox="0 0 15 22"
+    width="14"
+    height="21"
+    viewBox="0 0 14 21"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className="w-[15.4px] h-[23.1px] block"
-    style={{ transform: 'translate(-1.54px, -1.54px)' }}
+    style={{ transform: 'translate(-1.32px, -1.32px)' }}
   >
     <path
-      d="M1.5 1.5V16.8L5.1 13.3L7.8 19.3L9.9 18.4L7.2 12.5H12.3L1.5 1.5Z"
+      d="M1.2 1.2V15.9L4.55 12.65L7.1 18.3L9.1 17.4L6.55 11.75H11.35L1.2 1.2Z"
       fill="#FFFFFF"
-      stroke="#FFFFFF"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M1.5 1.5V16.8L5.1 13.3L7.8 19.3L9.9 18.4L7.2 12.5H12.3L1.5 1.5Z"
-      fill="#000000"
+      stroke="#000000"
+      strokeWidth="1.15"
+      strokeLinejoin="miter"
+      strokeMiterlimit="3"
     />
   </svg>
 );
@@ -288,28 +315,23 @@ const HandCursorSvg: React.FC = () => (
     viewBox="0 0 18 22"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="w-[18.7px] h-[23.1px] block"
-    style={{ transform: 'translate(-6.82px, -1.65px)' }}
+    className="w-[19.8px] h-[24.2px] block"
+    style={{ transform: 'translate(-7.48px, -1.43px)' }}
   >
-    {/* Crisp outer white border */}
+    {/* Standard Windows white pointing hand with crisp black outline */}
     <path
-      d="M5.2 2.4C5.2 1.5 5.9 1.0 6.6 1.0C7.3 1.0 8.0 1.5 8.0 2.4V8.5H9.1C9.8 8.5 10.4 9.0 10.5 9.6H11.5C12.2 9.6 12.8 10.1 12.9 10.7H13.7C14.5 10.7 15.2 11.3 15.2 12.1V15.3C15.2 18.1 13.0 20.3 10.2 20.3H7.4C5.6 20.3 4.0 19.2 3.3 17.6L1.7 13.8C1.3 12.9 1.7 11.9 2.6 11.5C3.4 11.2 4.3 11.5 4.7 12.3L5.2 13.2V2.4Z"
+      d="M5.4 2.5C5.4 1.65 6.02 1.1 6.8 1.1C7.58 1.1 8.2 1.65 8.2 2.5V8.4H9.35C10.05 8.4 10.62 8.82 10.75 9.38H11.82C12.52 9.38 13.08 9.8 13.2 10.35H14.08C14.88 10.35 15.5 10.95 15.5 11.8V15.05C15.5 16.55 14.95 17.75 14.15 18.65V20.2H6.4V18.85C5.45 17.95 4.45 16.65 3.65 15.3L1.78 12.15C1.32 11.38 1.6 10.38 2.38 9.98C3.12 9.6 3.98 9.85 4.45 10.52L5.4 11.95V2.5Z"
       fill="#FFFFFF"
-      stroke="#FFFFFF"
-      strokeWidth="2"
+      stroke="#000000"
+      strokeWidth="1.15"
       strokeLinejoin="round"
       strokeLinecap="round"
     />
-    {/* Crisp black body */}
+    {/* Crisp black finger separation lines matching Windows aero_link */}
     <path
-      d="M5.2 2.4C5.2 1.5 5.9 1.0 6.6 1.0C7.3 1.0 8.0 1.5 8.0 2.4V8.5H9.1C9.8 8.5 10.4 9.0 10.5 9.6H11.5C12.2 9.6 12.8 10.1 12.9 10.7H13.7C14.5 10.7 15.2 11.3 15.2 12.1V15.3C15.2 18.1 13.0 20.3 10.2 20.3H7.4C5.6 20.3 4.0 19.2 3.3 17.6L1.7 13.8C1.3 12.9 1.7 11.9 2.6 11.5C3.4 11.2 4.3 11.5 4.7 12.3L5.2 13.2V2.4Z"
-      fill="#000000"
-    />
-    {/* Subtle white knuckle lines matching real OS pointer */}
-    <path
-      d="M8.0 8.5V12.2M10.5 9.6V12.4M12.9 10.7V12.9"
-      stroke="#FFFFFF"
-      strokeWidth="0.95"
+      d="M8.2 8.4V12.2M10.75 9.38V12.4M13.2 10.35V12.8"
+      stroke="#000000"
+      strokeWidth="1.05"
       strokeLinecap="round"
     />
   </svg>
@@ -327,9 +349,139 @@ const getOffsetWithin = (el: HTMLElement, ancestor: HTMLElement) => {
   return { x, y };
 };
 
+const GoogleFaviconG: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    <path
+      d="M21.35 11.1H12.18V13.83H18.69C18.36 17.64 15.19 19.27 12.19 19.27C8.36 19.27 5 16.25 5 12C5 7.9 8.2 4.73 12.2 4.73C15.29 4.73 17.1 6.7 17.1 6.7L19 4.72C19 4.72 16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12C2.03 17.05 6.16 22 12.25 22C17.6 22 21.5 18.33 21.5 12.91C21.5 11.76 21.35 11.1 21.35 11.1Z"
+      fill="#e8eaed"
+    />
+  </svg>
+);
+
+const GoogleAppsGridIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className={className}>
+    <circle cx="4" cy="4" r="1.5" />
+    <circle cx="10" cy="4" r="1.5" />
+    <circle cx="16" cy="4" r="1.5" />
+    <circle cx="4" cy="10" r="1.5" />
+    <circle cx="10" cy="10" r="1.5" />
+    <circle cx="16" cy="10" r="1.5" />
+    <circle cx="4" cy="16" r="1.5" />
+    <circle cx="10" cy="16" r="1.5" />
+    <circle cx="16" cy="16" r="1.5" />
+  </svg>
+);
+
 /**
- * Scene 02 — Full-viewport seamless monochrome Google Search results canvas,
- * resting directly beneath the site navbar on #050505 without browser top chrome.
+ * Reusable authentic dark-theme Google Chrome window shell shared by Scene 01 & Scene 02.
+ */
+const ChromeWindowFrame: React.FC<{
+  tabTitle: string;
+  urlHost: string;
+  urlPath?: string;
+  canGoBack?: boolean;
+  children: React.ReactNode;
+}> = ({ tabTitle, urlHost, urlPath = '', canGoBack = false, children }) => (
+  <div className="w-full h-full overflow-hidden bg-[#202124] flex flex-col">
+    {/* Tab Strip */}
+    <div className="h-[38px] sm:h-[42px] bg-[#18191c] px-2 sm:px-2.5 pt-1.5 sm:pt-2 flex items-end justify-between gap-2 shrink-0">
+      <div className="flex items-end gap-1.5 min-w-0 flex-1">
+        {/* Active rounded Chrome tab with subtle inverted bottom flares */}
+        <div className="relative h-[32px] sm:h-[34px] max-w-[240px] sm:max-w-[270px] min-w-[140px] sm:min-w-[190px] bg-[#28292d] rounded-t-[10px] px-3 flex items-center gap-2 shrink">
+          <svg
+            viewBox="0 0 8 8"
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-[8px] bottom-0 w-[8px] h-[8px] fill-[#28292d]"
+          >
+            <path d="M8 0v8H0c4.418 0 8-3.582 8-8z" />
+          </svg>
+          <svg
+            viewBox="0 0 8 8"
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-[8px] bottom-0 w-[8px] h-[8px] fill-[#28292d]"
+          >
+            <path d="M0 0v8h8C3.582 8 0 4.418 0 0z" />
+          </svg>
+
+          <GoogleFaviconG className="w-[13px] h-[13px] shrink-0 opacity-95" />
+          <span className="flex-1 min-w-0 text-[11.5px] sm:text-[12px] text-[#e8eaed] font-normal truncate leading-none">
+            {tabTitle}
+          </span>
+          <X className="w-3 h-3 text-[#9aa0a6] shrink-0" strokeWidth={2} />
+        </div>
+
+        {/* New tab button */}
+        <div className="h-[28px] w-[28px] mb-[2px] rounded-full flex items-center justify-center text-[#9aa0a6] shrink-0">
+          <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+        </div>
+      </div>
+
+      {/* Desktop monochrome window controls */}
+      <div className="hidden sm:flex items-center self-stretch -mt-1.5 -mr-1 text-[#9aa0a6] shrink-0">
+        <span className="w-9 h-full flex items-center justify-center">
+          <Minus className="w-3.5 h-3.5" strokeWidth={1.7} />
+        </span>
+        <span className="w-9 h-full flex items-center justify-center">
+          <Square className="w-2.5 h-2.5" strokeWidth={1.8} />
+        </span>
+        <span className="w-9 h-full flex items-center justify-center">
+          <X className="w-3.5 h-3.5" strokeWidth={1.7} />
+        </span>
+      </div>
+    </div>
+
+    {/* Navigation & Omnibox Toolbar */}
+    <div className="h-[44px] sm:h-[46px] bg-[#28292d] border-b border-white/[0.06] px-2.5 sm:px-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center">
+          <ChevronLeft
+            className={`w-4 h-4 ${canGoBack ? 'text-[#c4c7c5]' : 'text-[#5f6368]'}`}
+            strokeWidth={2}
+          />
+        </span>
+        <span className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center">
+          <ChevronRight className="w-4 h-4 text-[#5f6368]" strokeWidth={2} />
+        </span>
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center">
+          <RotateCw className="w-3.5 h-3.5 text-[#c4c7c5]" strokeWidth={2} />
+        </span>
+      </div>
+
+      {/* Omnibox / URL bar */}
+      <div className="flex-1 min-w-0 h-[30px] sm:h-[32px] rounded-full bg-[#1b1c20] border border-white/[0.05] px-3 sm:px-3.5 flex items-center gap-2">
+        <Lock className="w-3 h-3 text-[#9aa0a6] shrink-0" strokeWidth={2} />
+        <div className="flex-1 min-w-0 text-[12px] sm:text-[13px] truncate whitespace-nowrap leading-none">
+          <span className="text-[#e8eaed]">{urlHost}</span>
+          {urlPath && <span className="text-[#9aa0a6]">{urlPath}</span>}
+        </div>
+        <Star className="hidden sm:block w-3.5 h-3.5 text-[#9aa0a6] shrink-0" strokeWidth={1.8} />
+      </div>
+
+      {/* Profile avatar & menu */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <span className="hidden sm:flex w-6 h-6 rounded-full bg-[#3c4043] border border-white/[0.1] items-center justify-center text-[11px] font-medium text-[#e8eaed]">
+          b
+        </span>
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#c4c7c5]">
+          <MoreVertical className="w-4 h-4" strokeWidth={2} />
+        </span>
+      </div>
+    </div>
+
+    {/* Browser Viewport */}
+    <div className="relative flex-1 min-h-0 w-full bg-[#202124] overflow-hidden flex flex-col">
+      {children}
+    </div>
+  </div>
+);
+
+/**
+ * Scene 02 — Dark-theme Google Chrome window displaying monochrome Google Search results.
  */
 const BrowserResultsScene: React.FC<{
   language: Language;
@@ -412,7 +564,7 @@ const BrowserResultsScene: React.FC<{
     let releaseTimer: number | null = null;
     let nextSceneTimer: number | null = null;
 
-    // Wait 0.5s before starting the 1.0s cursor travel + click sequence
+    // Wait 1.1s (+0.6s reading time) before starting the 1.0s cursor travel + click sequence
     const startTimer = window.setTimeout(() => {
       // Total sequence after delay: 0ms -> 760ms travel, 780ms press, 900ms release (1.0s feel)
       controlsX = animate(cursorX, targetX, {
@@ -444,7 +596,7 @@ const BrowserResultsScene: React.FC<{
       nextSceneTimer = window.setTimeout(() => {
         onLinkClickRef.current?.();
       }, 1060);
-    }, 500);
+    }, 1100);
 
     return () => {
       window.clearTimeout(startTimer);
@@ -473,62 +625,80 @@ const BrowserResultsScene: React.FC<{
             }
       }
       transition={{ duration: reducedMotion ? 0 : 0.48, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute inset-0 w-full h-full bg-transparent pt-[72px] sm:pt-[80px] md:pt-[84px] flex flex-col pointer-events-none select-none overflow-hidden"
+      className="absolute inset-0 w-full h-full bg-transparent flex flex-col pointer-events-none select-none overflow-hidden"
     >
+      <ChromeWindowFrame
+        tabTitle={
+          language === 'pl'
+            ? `${content.phrase} - Szukaj w Google`
+            : `${content.phrase} - Google Search`
+        }
+        urlHost="google.com"
+        urlPath={`/search?q=${content.phrase.replace(/\s+/g, '+')}`}
+        canGoBack
+      >
       {/* Google Search Header */}
       <motion.div
         initial={reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full pb-3 sm:pb-4 px-4 sm:px-6 md:px-10 lg:px-14 flex items-center gap-4 sm:gap-6 shrink-0"
+        className="w-full pt-5 sm:pt-6 pb-3 sm:pb-[18px] px-4 sm:px-6 md:px-7 flex items-center justify-between gap-4 sm:gap-6 shrink-0"
       >
-        <div className="flex items-center gap-4 sm:gap-8 md:gap-10 flex-1 min-w-0">
-          <div className="w-[74px] sm:w-[92px] md:w-[104px] shrink-0 flex items-center">
+        <div className="flex items-center gap-4 sm:gap-6 md:gap-[44px] flex-1 min-w-0">
+          <div className="w-[72px] sm:w-[92px] shrink-0 flex items-center">
             <GoogleWordmark className="w-full h-auto" />
           </div>
 
-          <div className="flex-1 max-w-[620px] h-[44px] sm:h-[48px] rounded-full bg-[#111113] border border-[#2c2c32] px-4 sm:px-5 flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <span className="flex-1 min-w-0 text-[13.5px] sm:text-[15px] text-white font-normal truncate whitespace-nowrap">
+          <div className="flex-1 max-w-[692px] h-[44px] sm:h-[46px] rounded-full bg-[#303134] border border-white/[0.06] shadow-[0_2px_8px_rgba(0,0,0,0.28)] pl-5 pr-4 flex items-center gap-3 min-w-0">
+            <span className="flex-1 min-w-0 text-[14.5px] sm:text-[16px] text-[#e8eaed] font-normal truncate whitespace-nowrap leading-none">
               {content.phrase}
             </span>
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-[#a1a1aa]">
-              <X className="hidden sm:block w-3.5 h-3.5 text-[#71717a]" strokeWidth={1.9} />
-              <span className="hidden sm:block w-px h-4 bg-[#2c2c32]" />
-              <Mic className="w-[17px] h-[17px]" strokeWidth={1.85} />
-              <Camera className="w-[17px] h-[17px]" strokeWidth={1.85} />
+            <div className="flex items-center gap-3 shrink-0 text-[#9aa0a6]">
+              <X className="hidden sm:block w-[17px] h-[17px] text-[#9aa0a6]" strokeWidth={1.9} />
+              <span className="hidden sm:block w-px h-[22px] bg-[#5f6368]/60" />
+              <Mic className="w-[18px] h-[18px] text-[#8ab4f8]" strokeWidth={1.9} />
+              <Camera className="w-[18px] h-[18px] text-[#9aa0a6]" strokeWidth={1.9} />
+              <Search className="hidden sm:block w-[18px] h-[18px] text-[#8ab4f8]" strokeWidth={2.2} />
             </div>
           </div>
         </div>
+
+        <div className="hidden md:flex items-center gap-4 text-[#c4c7c5] shrink-0 pr-1">
+          <GoogleAppsGridIcon className="w-[18px] h-[18px]" />
+          <span className="w-8 h-8 rounded-full bg-[#3c4043] border border-white/[0.1] flex items-center justify-center text-[13px] font-medium text-[#e8eaed]">
+            b
+          </span>
+        </div>
       </motion.div>
 
-      {/* Filter Tabs Row (full-width hairline divider + subtle load sweep) */}
-      <div className="relative w-full border-b border-white/[0.06] px-4 sm:px-6 md:px-10 lg:px-14 shrink-0">
-        <div className="md:pl-[144px] flex items-center gap-5 sm:gap-6 text-[12px] sm:text-[13px] text-[#71717a] overflow-x-hidden whitespace-nowrap">
-          <span className="flex items-center gap-1.5 text-white font-medium pb-3 border-b-[2px] border-white -mb-px shrink-0">
-            <Search className="w-3.5 h-3.5" strokeWidth={2.1} />
+      {/* Filter Tabs Row (full-width hairline divider + subtle Google blue load sweep) */}
+      <div className="relative w-full border-b border-[#3c4043] px-4 sm:px-6 md:px-7 shrink-0">
+        <div className="md:pl-[136px] flex items-center gap-5 sm:gap-6 text-[13px] sm:text-[14px] text-[#9aa0a6] overflow-x-hidden whitespace-nowrap">
+          <span className="flex items-center gap-1.5 text-[#8ab4f8] font-normal pb-3 border-b-[3px] border-[#8ab4f8] -mb-px shrink-0">
+            <Search className="w-[15px] h-[15px]" strokeWidth={2.1} />
             <span>{content.filters.all}</span>
           </span>
           <span className="flex items-center gap-1.5 pb-3 shrink-0">
-            <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.7} />
+            <ImageIcon className="w-[15px] h-[15px]" strokeWidth={1.7} />
             <span>{content.filters.images}</span>
           </span>
           <span className="flex items-center gap-1.5 pb-3 shrink-0">
-            <PlaySquare className="w-3.5 h-3.5" strokeWidth={1.7} />
+            <PlaySquare className="w-[15px] h-[15px]" strokeWidth={1.7} />
             <span>{content.filters.videos}</span>
           </span>
           <span className="hidden sm:flex items-center gap-1.5 pb-3 shrink-0">
-            <Newspaper className="w-3.5 h-3.5" strokeWidth={1.7} />
+            <Newspaper className="w-[15px] h-[15px]" strokeWidth={1.7} />
             <span>{content.filters.news}</span>
           </span>
           <span className="hidden md:flex items-center gap-1.5 pb-3 shrink-0">
-            <MapPin className="w-3.5 h-3.5" strokeWidth={1.7} />
+            <MapPin className="w-[15px] h-[15px]" strokeWidth={1.7} />
             <span>{content.filters.maps}</span>
           </span>
-          <span className="hidden lg:flex items-center gap-1 pb-3 shrink-0">
-            <MoreVertical className="w-3.5 h-3.5" strokeWidth={1.7} />
+          <span className="hidden lg:flex items-center gap-0.5 pb-3 shrink-0">
+            <MoreVertical className="w-[15px] h-[15px]" strokeWidth={1.7} />
             <span>{content.filters.more}</span>
           </span>
-          <span className="hidden md:inline-block pb-3 ml-2 shrink-0 text-[#52525b]">
+          <span className="hidden md:inline-block pb-3 ml-2 shrink-0 text-[#9aa0a6]">
             {content.filters.tools}
           </span>
         </div>
@@ -536,31 +706,31 @@ const BrowserResultsScene: React.FC<{
         {/* Subtle loading line sweep along the tab divider */}
         {!reducedMotion && (
           <motion.div
-            initial={{ scaleX: 0, opacity: 0.75 }}
-            animate={{ scaleX: 1, opacity: [0.75, 0.75, 0] }}
+            initial={{ scaleX: 0, opacity: 0.85 }}
+            animate={{ scaleX: 1, opacity: [0.85, 0.85, 0] }}
             transition={{ duration: 0.58, times: [0, 0.78, 1], ease: [0.22, 1, 0.36, 1] }}
             style={{ transformOrigin: 'left center' }}
-            className="absolute bottom-[-1px] left-0 right-0 h-[1px] bg-white/75"
+            className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[#8ab4f8]"
           />
         )}
       </div>
 
       {/* Search Results List */}
-      <div className="flex-1 min-h-0 w-full px-4 sm:px-6 md:px-10 lg:px-14 pt-4 sm:pt-5 pb-16 overflow-hidden">
-        <div className="md:pl-[144px]">
-          <div className="max-w-[660px]">
+      <div className="flex-1 min-h-0 w-full px-4 sm:px-6 md:px-7 pt-3 sm:pt-[14px] pb-16 overflow-hidden">
+        <div className="md:pl-[136px]">
+          <div className="max-w-[652px]">
             {/* Result count */}
             <motion.p
               initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: reducedMotion ? 0 : 0.08, duration: 0.35 }}
-              className="text-[11.5px] sm:text-[12px] text-[#52525b] font-mono mb-6 sm:mb-7"
+              className="text-[12.5px] sm:text-[13.5px] text-[#9aa0a6] font-normal leading-[1.4] mb-5 sm:mb-[24px]"
             >
               {content.stats}
             </motion.p>
 
-            {/* Results (strictly without the 4 sitelinks section) */}
-            <div className="space-y-8 sm:space-y-9">
+            {/* Results (authentic dark-mode Google Search proportions & colors) */}
+            <div className="space-y-6 sm:space-y-[30px]">
               {content.results.map((item, idx) => (
                 <motion.article
                   key={item.id}
@@ -572,47 +742,40 @@ const BrowserResultsScene: React.FC<{
                     ease: [0.16, 1, 0.3, 1],
                   }}
                 >
-                  {/* Source URL / breadcrumb */}
-                  <div className="flex items-center gap-3 mb-1.5">
-                    {item.showFavicon && (
-                      <div className="w-[28px] h-[28px] sm:w-[30px] sm:h-[30px] rounded-full bg-[#111113] border border-[#2c2c32] flex items-center justify-center shrink-0">
-                        <span className="text-white font-semibold text-[15px] leading-none -mt-[1px]">
-                          b
-                        </span>
+                  {/* Site favicon + 2-line site name & breadcrumb URL */}
+                  <div className="flex items-center gap-3 mb-[5px]">
+                    <div className="w-[26px] h-[26px] sm:w-[28px] sm:h-[28px] rounded-full bg-[#303134] border border-white/[0.12] flex items-center justify-center shrink-0">
+                      <span className="text-[#e8eaed] font-semibold text-[13.5px] leading-none -mt-[1px]">
+                        b
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13.5px] sm:text-[14px] text-[#dadce0] leading-[1.3] font-normal truncate">
+                        {item.siteName}
                       </div>
-                    )}
-                    <div className="min-w-0 leading-tight">
-                      <div className="flex items-center gap-1 text-[12px] sm:text-[13px] truncate">
-                        <span className="text-[#d4d4d8]">{item.urlMain}</span>
-                        <span className="text-[#71717a]">{item.urlPath}</span>
-                        {!item.siteLine && (
-                          <MoreVertical className="w-3.5 h-3.5 text-[#52525b] ml-1 shrink-0" />
-                        )}
+                      <div className="flex items-center text-[11.5px] sm:text-[12px] leading-[1.35] truncate">
+                        <span className="text-[#bdc1c6]">{item.urlMain}</span>
+                        <span className="text-[#9aa0a6] whitespace-pre">{item.urlPath}</span>
+                        <MoreVertical className="w-3.5 h-3.5 text-[#9aa0a6] ml-2 shrink-0" />
                       </div>
-                      {item.siteLine && (
-                        <div className="flex items-center gap-1 text-[11px] sm:text-[11.5px] text-[#71717a] mt-0.5 truncate">
-                          <span>{item.siteLine}</span>
-                          <MoreVertical className="w-3 h-3 text-[#52525b] ml-0.5 shrink-0" />
-                        </div>
-                      )}
                     </div>
                   </div>
 
-                  {/* Title (primary styled as an underlined Google search link) */}
+                  {/* Result Title (#8ab4f8 Google Dark Mode link blue, 20px regular weight) */}
                   <h3
-                    className={`leading-[1.28] tracking-[-0.015em] mb-1.5 transition-opacity duration-150 ${
-                      item.isPrimary
-                        ? 'text-[18.5px] sm:text-[21px] md:text-[23px] font-medium text-white'
-                        : 'text-[16.5px] sm:text-[19px] md:text-[20px] font-normal text-[#e4e4e7]/80'
+                    className={`text-[18.5px] sm:text-[20px] leading-[1.3] font-normal mb-[4px] transition-colors duration-150 ${
+                      item.isPrimary && isHoveringLink
+                        ? 'text-[#aecbfa]'
+                        : 'text-[#8ab4f8]'
                     } ${item.isPrimary && isClicking ? 'opacity-75' : 'opacity-100'}`}
                   >
                     {item.isPrimary ? (
                       <span
                         ref={primaryLinkRef}
-                        className={`inline underline underline-offset-[4px] decoration-[1.5px] transition-colors duration-150 ${
+                        className={`inline underline-offset-[3px] decoration-[1.5px] transition-colors duration-150 ${
                           isHoveringLink
-                            ? 'decoration-white'
-                            : 'decoration-white/60'
+                            ? 'underline decoration-[#aecbfa]'
+                            : 'no-underline'
                         }`}
                       >
                         {item.title}
@@ -622,13 +785,9 @@ const BrowserResultsScene: React.FC<{
                     )}
                   </h3>
 
-                  {/* Snippet */}
-                  <p
-                    className={`text-[13.5px] sm:text-[14px] md:text-[14.5px] leading-[1.6] line-clamp-3 ${
-                      item.isPrimary ? 'text-[#a1a1aa]' : 'text-[#71717a]'
-                    }`}
-                  >
-                    {item.snippet}
+                  {/* Snippet (crisp 2-line Google description with bolded matched terms) */}
+                  <p className="text-[13.5px] sm:text-[14px] leading-[1.58] text-[#bdc1c6] line-clamp-2">
+                    {renderHighlightedSnippet(item.snippet, item.snippetBold)}
                   </p>
                 </motion.article>
               ))}
@@ -637,8 +796,9 @@ const BrowserResultsScene: React.FC<{
         </div>
       </div>
 
-      {/* Subtle bottom fade dissolving smoothly into the next section (#050505) */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-24 sm:h-32 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent" />
+      {/* Subtle bottom fade dissolving smoothly into the Chrome viewport (#202124) */}
+      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-20 sm:h-28 bg-gradient-to-t from-[#202124] via-[#202124]/80 to-transparent" />
+      </ChromeWindowFrame>
 
       {/* Animated showreel cursor: glides onto primary link, swaps to pointing hand, clicks in 1.0s */}
       {cursorReady && (
@@ -823,9 +983,9 @@ const MessageShowcaseScene: React.FC<{
         setIsTyping(false);
         typeTimer = null;
 
-        // Wait until both typing and the sheen sweep (~2.37s) have settled, plus a short beat
+        // Wait until both typing, headline 2 entrance (~2.86s), and headline 1 sheen sweep (~3.0s) have settled, plus a short beat
         const elapsed = Date.now() - sceneMountTimeRef.current;
-        const minReadyAt = 2480;
+        const minReadyAt = 3110;
         const delay = Math.max(260, minReadyAt - elapsed);
         clickStartTimer = window.setTimeout(runButtonClick, delay);
         return;
@@ -873,7 +1033,7 @@ const MessageShowcaseScene: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             transition={{
               duration: reducedMotion ? 0 : 0.78,
-              delay: reducedMotion ? 0 : 0.06,
+              delay: reducedMotion ? 0 : 1.14,
               ease: [0.16, 1, 0.3, 1],
             }}
             className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.65rem,4.9vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap"
@@ -900,7 +1060,7 @@ const MessageShowcaseScene: React.FC<{
                   ? undefined
                   : {
                       duration: 0.95,
-                      delay: 1.2,
+                      delay: 2.05,
                       ease: [0.32, 0, 0.2, 1],
                     }
               }
@@ -913,40 +1073,12 @@ const MessageShowcaseScene: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             transition={{
               duration: reducedMotion ? 0 : 0.74,
-              delay: reducedMotion ? 0 : 0.32,
+              delay: reducedMotion ? 0 : 2.12,
               ease: [0.16, 1, 0.3, 1],
             }}
             className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.65rem,4.9vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap mt-[0.5em]"
           >
-            <motion.span
-              className={
-                reducedMotion
-                  ? 'inline-block text-white'
-                  : 'inline-block bg-clip-text text-transparent py-[0.16em] -my-[0.16em]'
-              }
-              style={
-                reducedMotion
-                  ? undefined
-                  : {
-                      backgroundImage:
-                        'linear-gradient(110deg, #ffffff 0%, #ffffff 39%, #9ca3af 46%, #ffffff 50%, #ffffff 53%, #9ca3af 57%, #ffffff 64%, #ffffff 100%)',
-                      backgroundSize: '300% 100%',
-                    }
-              }
-              initial={reducedMotion ? undefined : { backgroundPosition: '100% 0%' }}
-              animate={reducedMotion ? undefined : { backgroundPosition: '0% 0%' }}
-              transition={
-                reducedMotion
-                  ? undefined
-                  : {
-                      duration: 0.95,
-                      delay: 1.42,
-                      ease: [0.32, 0, 0.2, 1],
-                    }
-              }
-            >
-              {copy.subtitle}
-            </motion.span>
+            {copy.subtitle}
           </motion.p>
         </div>
 
@@ -1065,7 +1197,13 @@ const MessageShowcaseScene: React.FC<{
   );
 };
 
-type DeviceShot = 'monitor' | 'tablet' | 'laptop' | 'phone';
+type DeviceShot =
+  | 'monitor'
+  | 'tablet'
+  | 'laptop'
+  | 'ultrawide'
+  | 'compact'
+  | 'phone';
 
 const DEVICE_SCENE_CONTENT: Record<
   Language,
@@ -1096,7 +1234,7 @@ const DEVICE_SCENE_CONTENT: Record<
 const PHONE_SCROLL_OFFSET = 4600;
 
 /**
- * Scene 04 — Instant hard-cut montage of Monitor -> Tablet -> Laptop -> Phone
+ * Scene 04 — Instant hard-cut montage of Monitor -> Tablet -> Laptop -> Ultrawide -> Compact -> Phone
  * around a single fixed, unmoving URL bar anchor ("www.twoja-strona.pl"),
  * ending with a phone scroll-down revealing the contact section.
  */
@@ -1127,15 +1265,19 @@ const DevicesShowcaseScene: React.FC<{
     setShot('monitor');
     setPhoneScrolled(false);
 
-    const tTablet = window.setTimeout(() => setShot('tablet'), 780);
-    const tLaptop = window.setTimeout(() => setShot('laptop'), 1540);
-    const tPhone = window.setTimeout(() => setShot('phone'), 2300);
-    const tScroll = window.setTimeout(() => setPhoneScrolled(true), 3050);
-    const tComplete = window.setTimeout(() => onCompleteRef.current?.(), 3800);
+    const tTablet = window.setTimeout(() => setShot('tablet'), 507);
+    const tLaptop = window.setTimeout(() => setShot('laptop'), 1001);
+    const tUltrawide = window.setTimeout(() => setShot('ultrawide'), 1495);
+    const tCompact = window.setTimeout(() => setShot('compact'), 1989);
+    const tPhone = window.setTimeout(() => setShot('phone'), 2483);
+    const tScroll = window.setTimeout(() => setPhoneScrolled(true), 2971);
+    const tComplete = window.setTimeout(() => onCompleteRef.current?.(), 3421);
 
     return () => {
       window.clearTimeout(tTablet);
       window.clearTimeout(tLaptop);
+      window.clearTimeout(tUltrawide);
+      window.clearTimeout(tCompact);
       window.clearTimeout(tPhone);
       window.clearTimeout(tScroll);
       window.clearTimeout(tComplete);
@@ -1332,7 +1474,120 @@ const DevicesShowcaseScene: React.FC<{
           </div>
         )}
 
-        {/* 4. PHONE — zoomed upper smartphone fragment around the fixed link with scroll-down contact reveal */}
+        {/* 4. ULTRAWIDE STUDIO DISPLAY — noticeably wider & taller than laptop */}
+        {shot === 'ultrawide' && (
+          <div
+            key="shot-ultrawide"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[114%] max-w-[1920px] h-[86px] sm:h-[108px]"
+          >
+            {/* Slim aluminum cinema bezel + dual-tab desktop bar anchored strictly above address bar */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[10px] sm:rounded-t-[14px] border-t-[3px] border-x-[3px] border-[#454552] bg-[#0a0a0d] pt-3 sm:pt-4 px-3 sm:px-6 shadow-[0_-16px_80px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-16 right-16 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+              <div className="w-[6px] h-[6px] sm:w-[8px] sm:h-[8px] rounded-full bg-[#24242b] ring-1 ring-white/20 mx-auto mb-2.5 sm:mb-3" />
+              <div className="rounded-t-[8px] bg-[#050507] border-t border-x border-white/[0.08] h-[38px] sm:h-[46px] px-4 flex items-end gap-2 border-b border-white/[0.06]">
+                <div className="h-[31px] sm:h-[37px] w-[160px] sm:w-[210px] px-4 rounded-t-[8px] bg-[#121216] border-t border-x border-white/[0.08] flex items-center gap-2.5 -mb-px">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#52525b] shrink-0" />
+                  <span className="h-2.5 w-20 sm:w-28 rounded-full bg-white/18" />
+                </div>
+                <div className="hidden sm:flex h-[28px] w-[150px] px-3.5 items-center gap-2.5 opacity-45">
+                  <span className="w-2 h-2 rounded-full bg-[#3f3f46] shrink-0" />
+                  <span className="h-2 w-20 rounded-full bg-white/15" />
+                </div>
+                <Plus className="w-4 h-4 text-[#52525b] mb-2.5 ml-1" strokeWidth={1.8} />
+              </div>
+            </div>
+
+            {/* Middle slice — expansive ultrawide address bar centered behind fixed URL */}
+            <div className="h-full border-x-[3px] border-[#454552] bg-[#0a0a0d] px-3 sm:px-6">
+              <div className="h-full bg-[#0e0e12] border-x border-b border-white/[0.07] px-4 sm:px-7 flex items-center gap-4 sm:gap-6">
+                <div className="hidden sm:flex items-center gap-3 text-[#71717a] shrink-0">
+                  <ChevronLeft className="w-6 h-6" strokeWidth={1.7} />
+                  <ChevronRight className="w-6 h-6 opacity-40" strokeWidth={1.7} />
+                  <RotateCw className="w-5 h-5 ml-1" strokeWidth={1.7} />
+                </div>
+                <div className="flex-1 h-[58px] sm:h-[74px] rounded-full bg-[#16161b] border border-white/[0.11]" />
+                <div className="hidden md:flex items-center gap-2.5 shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-white/[0.06] border border-white/[0.08]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Light website extending cleanly down to the bottom edge of the showreel */}
+            <div className="absolute inset-x-0 top-full border-x-[3px] border-[#454552] bg-[#0a0a0d] px-3 sm:px-6">
+              <div className="h-[140vh] bg-[#fafafa] border-x border-black/[0.06] px-8 sm:px-20 pt-10 space-y-10">
+                <div className="flex items-center justify-between">
+                  <div className="w-40 sm:w-52 h-3.5 rounded-full bg-black/[0.2]" />
+                  <div className="hidden sm:flex gap-8">
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                  </div>
+                </div>
+                <div className="space-y-4 max-w-[740px] pt-3">
+                  <div className="w-4/5 h-10 rounded-full bg-black/[0.12]" />
+                  <div className="w-3/5 h-10 rounded-full bg-black/[0.08]" />
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-2">
+                  <div className="h-44 sm:h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="h-44 sm:h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. COMPACT MINI-TABLET — smaller than laptop/ultrawide, larger than phone */}
+        {shot === 'compact' && (
+          <div
+            key="shot-compact"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[calc(100%-10px)] sm:w-[calc(100%-120px)] max-w-[600px] sm:max-w-[780px] md:max-w-[880px] h-[68px] sm:h-[82px]"
+          >
+            {/* Compact rounded frame & centered speaker/camera bar */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[32px] sm:rounded-t-[40px] border-t-[2.5px] sm:border-t-[3px] border-x-[2.5px] sm:border-x-[3px] border-[#383842] bg-[#0b0b0e] pt-4 sm:pt-5 px-3.5 sm:px-5 shadow-[0_-14px_75px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-12 right-12 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+              <div className="flex items-center justify-center gap-2.5 mb-3.5 sm:mb-4">
+                <span className="w-[34px] h-[4px] rounded-full bg-[#1f1f26] ring-1 ring-white/10" />
+                <span className="w-[8px] h-[8px] rounded-full bg-[#24242b] ring-1 ring-white/15" />
+              </div>
+              <div className="rounded-t-[12px] h-[8px] sm:h-[10px] bg-[#0d0d11] border-t border-x border-white/[0.08]" />
+            </div>
+
+            {/* Middle slice — compact address bar centered directly behind fixed URL */}
+            <div className="h-full border-x-[2.5px] sm:border-x-[3px] border-[#383842] bg-[#0b0b0e] px-3.5 sm:px-5">
+              <div className="h-full bg-[#0d0d11] border-x border-b border-white/[0.06] px-3.5 sm:px-5 flex items-center gap-3">
+                <ChevronLeft className="hidden sm:block w-5 h-5 text-[#71717a] shrink-0" strokeWidth={1.8} />
+                <div className="flex-1 h-[48px] sm:h-[58px] rounded-[12px] sm:rounded-[14px] bg-[#16161c] border border-white/[0.1]" />
+                <RotateCw className="hidden sm:block w-4.5 h-4.5 text-[#71717a] shrink-0" strokeWidth={1.8} />
+              </div>
+            </div>
+
+            {/* Light website extending cleanly down to the bottom edge of the showreel */}
+            <div className="absolute inset-x-0 top-full border-x-[2.5px] sm:border-x-[3px] border-[#383842] bg-[#0b0b0e] px-3.5 sm:px-5">
+              <div className="h-[140vh] bg-[#fafafa] border-x border-black/[0.06] px-6 sm:px-10 pt-8 space-y-8">
+                <div className="flex items-center justify-between">
+                  <div className="w-28 sm:w-36 h-3 rounded-full bg-black/[0.2]" />
+                  <div className="flex gap-3">
+                    <div className="w-10 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-10 h-2.5 rounded-full bg-black/[0.12]" />
+                  </div>
+                </div>
+                <div className="space-y-3 max-w-[420px] pt-2">
+                  <div className="w-4/5 h-7 rounded-full bg-black/[0.12]" />
+                  <div className="w-3/5 h-7 rounded-full bg-black/[0.08]" />
+                </div>
+                <div className="grid grid-cols-2 gap-4 sm:gap-5 pt-1">
+                  <div className="h-40 sm:h-48 rounded-xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="h-40 sm:h-48 rounded-xl bg-[#f1f1f4] border border-black/[0.06]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 6. PHONE — zoomed upper smartphone fragment around the fixed link with scroll-down contact reveal */}
         {shot === 'phone' && (
           <div
             key="shot-phone"
@@ -1387,7 +1642,7 @@ const DevicesShowcaseScene: React.FC<{
                   initial={reducedMotion ? { y: -PHONE_SCROLL_OFFSET } : { y: 0 }}
                   animate={{ y: phoneScrolled ? -PHONE_SCROLL_OFFSET : 0 }}
                   transition={{
-                    duration: reducedMotion ? 0 : 0.7,
+                    duration: reducedMotion ? 0 : 0.4,
                     ease: 'linear',
                   }}
                   className="w-full"
@@ -1526,7 +1781,7 @@ const DevicesShowcaseScene: React.FC<{
                 {!reducedMotion && (
                   <motion.div
                     animate={{ y: phoneScrolled ? 280 : 10 }}
-                    transition={{ duration: 0.7, ease: 'linear' }}
+                    transition={{ duration: 0.4, ease: 'linear' }}
                     className="pointer-events-none absolute right-[6px] top-0 w-[3px] h-[52px] rounded-full bg-black/25"
                   />
                 )}
@@ -1644,86 +1899,116 @@ export const HeroShowreel: React.FC<HeroShowreelProps> = ({
           : 'Batory Studios search preview'
       }
     >
-      {/* Scene 01 — Search typing */}
+      {/* Scene 01 — Search typing inside dark-theme Google Chrome window */}
       <AnimatePresence>
         {scene === 'search' && (
           <motion.div
             key="scene-search"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 w-full h-full flex items-center justify-center px-4 sm:px-6"
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute inset-0 w-full h-full flex flex-col"
           >
-            <div className="w-full max-w-[584px] flex flex-col items-center -translate-y-10 sm:-translate-y-14 md:-translate-y-16">
-              {/* Pure white Google wordmark */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                className="mb-7 sm:mb-8"
-              >
-                <GoogleWordmark />
-              </motion.div>
+            <ChromeWindowFrame tabTitle="Google" urlHost="google.com">
+              {/* Top-right subtle Google homepage links */}
+              <div className="w-full px-5 sm:px-6 pt-4 flex items-center justify-end gap-4 sm:gap-5 text-[12.5px] sm:text-[13px] text-[#e8eaed]/85 shrink-0">
+                <span>Gmail</span>
+                <span>{language === 'pl' ? 'Grafika' : 'Images'}</span>
+                <GoogleAppsGridIcon className="w-[17px] h-[17px] text-[#c4c7c5]" />
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#3c4043] border border-white/[0.1] flex items-center justify-center text-[12.5px] font-medium text-[#e8eaed]">
+                  b
+                </span>
+              </div>
 
-              {/* Rounded Google Search bar (locked showreel visual) */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.12, duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-                aria-hidden="true"
-                className={`w-full h-[46px] sm:h-[48px] rounded-full border shadow-[0_2px_12px_rgba(0,0,0,0.45)] transition-colors duration-200 flex items-center gap-3 px-4 sm:px-5 ${
-                  isActivelyTyping || query.length > 0
-                    ? 'bg-[#16161a] border-[#52525b]'
-                    : 'bg-[#111113] border-[#2c2c32]'
-                }`}
-              >
-                <Search
-                  className="w-[18px] h-[18px] text-[#71717a] shrink-0"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
+              {/* Centered Google search homepage content */}
+              <div className="flex-1 min-h-0 w-full flex items-center justify-center px-4 sm:px-6">
+                <div className="w-full max-w-[584px] flex flex-col items-center -translate-y-8 sm:-translate-y-12 md:-translate-y-14">
+                  {/* Pure white Google wordmark */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                    className="mb-7 sm:mb-8"
+                  >
+                    <GoogleWordmark />
+                  </motion.div>
 
-                <div
-                  ref={displayScrollRef}
-                  className="flex-1 min-w-0 h-full flex items-center overflow-x-hidden whitespace-nowrap"
-                >
-                  <span className="inline-flex items-center text-white text-[15px] sm:text-base font-normal whitespace-pre">
-                    <span>{query}</span>
-                    {!reducedMotion && (
-                      <motion.span
-                        aria-hidden="true"
-                        animate={
-                          isActivelyTyping
-                            ? { opacity: 1 }
-                            : { opacity: [1, 1, 0, 0] }
-                        }
-                        transition={
-                          isActivelyTyping
-                            ? { duration: 0.1 }
-                            : {
-                                duration: 1.05,
-                                repeat: Infinity,
-                                times: [0, 0.49, 0.5, 1],
-                                ease: 'linear',
-                              }
-                        }
-                        className="inline-block w-[1.5px] h-[1.18em] bg-white ml-[1px] shrink-0"
-                      />
-                    )}
-                  </span>
+                  {/* Rounded Google Search bar (locked showreel visual) */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.12, duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                    aria-hidden="true"
+                    className={`w-full h-[46px] sm:h-[48px] rounded-full border shadow-[0_2px_12px_rgba(0,0,0,0.28)] transition-colors duration-200 flex items-center gap-3 px-4 sm:px-5 ${
+                      isActivelyTyping || query.length > 0
+                        ? 'bg-[#303134] border-white/[0.2]'
+                        : 'bg-[#202124] border-[#5f6368]/70'
+                    }`}
+                  >
+                    <Search
+                      className="w-[18px] h-[18px] text-[#9aa0a6] shrink-0"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+
+                    <div
+                      ref={displayScrollRef}
+                      className="flex-1 min-w-0 h-full flex items-center overflow-x-hidden whitespace-nowrap"
+                    >
+                      <span className="inline-flex items-center text-[#e8eaed] text-[15px] sm:text-base font-normal whitespace-pre">
+                        <span>{query}</span>
+                        {!reducedMotion && (
+                          <motion.span
+                            aria-hidden="true"
+                            animate={
+                              isActivelyTyping
+                                ? { opacity: 1 }
+                                : { opacity: [1, 1, 0, 0] }
+                            }
+                            transition={
+                              isActivelyTyping
+                                ? { duration: 0.1 }
+                                : {
+                                    duration: 1.05,
+                                    repeat: Infinity,
+                                    times: [0, 0.49, 0.5, 1],
+                                    ease: 'linear',
+                                  }
+                            }
+                            className="inline-block w-[1.5px] h-[1.18em] bg-white ml-[1px] shrink-0"
+                          />
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 sm:gap-3.5 shrink-0 text-[#9aa0a6]">
+                      <span className="p-0.5">
+                        <Mic className="w-[18px] h-[18px]" strokeWidth={1.9} />
+                      </span>
+                      <span className="p-0.5">
+                        <Camera className="w-[18px] h-[18px]" strokeWidth={1.9} />
+                      </span>
+                    </div>
+                  </motion.div>
+
+                  {/* Classic understated dark-mode Google buttons */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.22, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-6 sm:mt-7 flex items-center gap-3"
+                  >
+                    <span className="h-[34px] sm:h-[36px] px-4 rounded-[4px] bg-[#303134] border border-transparent text-[13px] sm:text-[13.5px] text-[#e8eaed]/90 flex items-center whitespace-nowrap">
+                      {language === 'pl' ? 'Szukaj w Google' : 'Google Search'}
+                    </span>
+                    <span className="h-[34px] sm:h-[36px] px-4 rounded-[4px] bg-[#303134] border border-transparent text-[13px] sm:text-[13.5px] text-[#e8eaed]/90 flex items-center whitespace-nowrap">
+                      {language === 'pl' ? 'Szczęśliwy traf' : "I'm Feeling Lucky"}
+                    </span>
+                  </motion.div>
                 </div>
-
-                <div className="flex items-center gap-3 sm:gap-3.5 shrink-0 text-[#a1a1aa]">
-                  <span className="p-0.5">
-                    <Mic className="w-[18px] h-[18px]" strokeWidth={1.9} />
-                  </span>
-                  <span className="p-0.5">
-                    <Camera className="w-[18px] h-[18px]" strokeWidth={1.9} />
-                  </span>
-                </div>
-              </motion.div>
-            </div>
+              </div>
+            </ChromeWindowFrame>
           </motion.div>
         )}
       </AnimatePresence>
