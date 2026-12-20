@@ -7,11 +7,13 @@ import { TRANSLATIONS } from '../i18n/translations';
 interface NavbarProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
+  visible?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   language,
   onLanguageChange,
+  visible = true,
 }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -31,12 +33,21 @@ export const Navbar: React.FC<NavbarProps> = ({
     { href: '#kontakt', label: t.contact, isUnlinked: false },
   ];
 
+  useEffect(() => {
+    if (!visible) {
+      setMobileMenuOpen(false);
+    }
+  }, [visible]);
+
   return (
     <motion.header
       initial={{ y: -30, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-      className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${
+      animate={{ y: visible ? 0 : -24, opacity: visible ? 1 : 0 }}
+      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+      aria-hidden={!visible}
+      className={`fixed top-0 left-0 right-0 z-40 transition-colors duration-300 ${
+        visible ? 'pointer-events-auto' : 'pointer-events-none'
+      } ${
         scrolled
           ? 'bg-[#050505]/90 backdrop-blur-md border-b border-[#1f1f1f] py-3.5 shadow-lg shadow-black/40'
           : 'bg-transparent border-b border-transparent py-5'

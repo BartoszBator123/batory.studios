@@ -11,15 +11,21 @@ import {
   Newspaper,
   MapPin,
   Send,
+  Lock,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
 } from 'lucide-react';
 import { Language } from '../types';
 
 interface HeroShowreelProps {
   language: Language;
   onTypingComplete?: () => void;
+  onShowreelComplete?: () => void;
 }
 
-type SceneId = 'search' | 'results' | 'message';
+type SceneId = 'search' | 'results' | 'message' | 'devices';
 
 interface SearchResultItem {
   id: string;
@@ -680,25 +686,133 @@ const BrowserResultsScene: React.FC<{
 const MessageShowcaseScene: React.FC<{
   language: Language;
   reducedMotion: boolean;
-}> = ({ language, reducedMotion }) => {
+  onSubmitClick?: () => void;
+}> = ({ language, reducedMotion, onSubmitClick }) => {
   const copy = MESSAGE_SCENE_CONTENT[language];
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const submitBtnRef = useRef<HTMLDivElement>(null);
+  const sceneMountTimeRef = useRef<number>(Date.now());
+  const onSubmitClickRef = useRef(onSubmitClick);
+
+  useEffect(() => {
+    onSubmitClickRef.current = onSubmitClick;
+  }, [onSubmitClick]);
+
   const [typedSuffix, setTypedSuffix] = useState(
     reducedMotion ? copy.descTyped : ''
   );
   const [isTyping, setIsTyping] = useState(false);
 
+  const cursorX = useMotionValue(0);
+  const cursorY = useMotionValue(0);
+  const [cursorReady, setCursorReady] = useState(false);
+  const [isHoveringBtn, setIsHoveringBtn] = useState(false);
+  const [isClickingBtn, setIsClickingBtn] = useState(false);
+  const [showRipple, setShowRipple] = useState(false);
+
   useEffect(() => {
+    sceneMountTimeRef.current = Date.now();
+
     if (reducedMotion) {
       setTypedSuffix(copy.descTyped);
       setIsTyping(false);
+      setCursorReady(false);
+      setIsHoveringBtn(false);
+      setIsClickingBtn(false);
+      setShowRipple(false);
       return;
     }
 
     setTypedSuffix('');
     setIsTyping(false);
+    setCursorReady(false);
+    setIsHoveringBtn(false);
+    setIsClickingBtn(false);
+    setShowRipple(false);
 
     let index = 0;
-    let timer: number | null = null;
+    let typeTimer: number | null = null;
+    let clickStartTimer: number | null = null;
+    let hoverTimer: number | null = null;
+    let pressTimer: number | null = null;
+    let releaseTimer: number | null = null;
+    let nextSceneTimer: number | null = null;
+    let controlsX: ReturnType<typeof animate> | null = null;
+    let controlsY: ReturnType<typeof animate> | null = null;
+
+    const runButtonClick = () => {
+      const sceneEl = sceneRef.current;
+      const btnEl = submitBtnRef.current;
+      if (!sceneEl || !btnEl) return;
+
+      const sceneW = sceneEl.clientWidth;
+      const sceneH = sceneEl.clientHeight;
+      const offset = getOffsetWithin(btnEl, sceneEl);
+      const btnLeft = offset.x;
+      const btnTop = offset.y;
+      const btnWidth = btnEl.offsetWidth;
+      const btnHeight = btnEl.offsetHeight;
+
+      const targetX = btnLeft + btnWidth * 0.54;
+      const targetY = btnTop + btnHeight * 0.54;
+
+      const travelDist = Math.max(84, Math.min(180, Math.min(sceneW, sceneH) * 0.22));
+      const startX = Math.max(16, Math.min(sceneW - 24, targetX + travelDist * 0.62));
+      const startY = Math.max(84, Math.min(sceneH - 28, targetY + travelDist * 0.78));
+
+      cursorX.set(startX);
+      cursorY.set(startY);
+      setIsHoveringBtn(false);
+      setIsClickingBtn(false);
+      setShowRipple(false);
+      setCursorReady(true);
+
+      let enteredBtn = false;
+      const checkHover = () => {
+        if (enteredBtn) return;
+        const cx = cursorX.get();
+        const cy = cursorY.get();
+        if (
+          cx >= btnLeft &&
+          cx <= btnLeft + btnWidth &&
+          cy >= btnTop &&
+          cy <= btnTop + btnHeight
+        ) {
+          enteredBtn = true;
+          setIsHoveringBtn(true);
+        }
+      };
+
+      controlsX = animate(cursorX, targetX, {
+        duration: 0.72,
+        ease: [0.22, 1, 0.36, 1],
+        onUpdate: checkHover,
+      });
+      controlsY = animate(cursorY, targetY, {
+        duration: 0.72,
+        ease: [0.22, 1, 0.36, 1],
+        onUpdate: checkHover,
+      });
+
+      hoverTimer = window.setTimeout(() => {
+        enteredBtn = true;
+        setIsHoveringBtn(true);
+      }, 720);
+
+      pressTimer = window.setTimeout(() => {
+        setIsClickingBtn(true);
+        setShowRipple(true);
+      }, 780);
+
+      releaseTimer = window.setTimeout(() => {
+        setIsClickingBtn(false);
+      }, 910);
+
+      // Advance to Scene 04 right after the button click settles
+      nextSceneTimer = window.setTimeout(() => {
+        onSubmitClickRef.current?.();
+      }, 1160);
+    };
 
     const typeNext = () => {
       index += 1;
@@ -707,7 +821,13 @@ const MessageShowcaseScene: React.FC<{
 
       if (index >= copy.descTyped.length) {
         setIsTyping(false);
-        timer = null;
+        typeTimer = null;
+
+        // Wait until both typing and the sheen sweep (~2.37s) have settled, plus a short beat
+        const elapsed = Date.now() - sceneMountTimeRef.current;
+        const minReadyAt = 2480;
+        const delay = Math.max(260, minReadyAt - elapsed);
+        clickStartTimer = window.setTimeout(runButtonClick, delay);
         return;
       }
 
@@ -715,31 +835,37 @@ const MessageShowcaseScene: React.FC<{
         nextChar === ' '
           ? 78 + Math.random() * 39
           : 38 + Math.random() * 37;
-      timer = window.setTimeout(typeNext, delay);
+      typeTimer = window.setTimeout(typeNext, delay);
     };
 
     // Start typing right as the form glides upward so it animates throughout the entrance
-    timer = window.setTimeout(() => {
+    typeTimer = window.setTimeout(() => {
       setIsTyping(true);
       typeNext();
     }, 180);
 
     return () => {
-      if (timer !== null) {
-        window.clearTimeout(timer);
-      }
+      if (typeTimer !== null) window.clearTimeout(typeTimer);
+      if (clickStartTimer !== null) window.clearTimeout(clickStartTimer);
+      if (hoverTimer !== null) window.clearTimeout(hoverTimer);
+      if (pressTimer !== null) window.clearTimeout(pressTimer);
+      if (releaseTimer !== null) window.clearTimeout(releaseTimer);
+      if (nextSceneTimer !== null) window.clearTimeout(nextSceneTimer);
+      controlsX?.stop();
+      controlsY?.stop();
     };
-  }, [copy.descTyped, reducedMotion]);
+  }, [copy.descTyped, reducedMotion, cursorX, cursorY]);
 
   return (
     <motion.div
+      ref={sceneRef}
       key="scene-message"
       initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="absolute inset-0 w-full h-full bg-transparent pt-[72px] sm:pt-[84px] pb-8 sm:pb-10 px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 flex items-center justify-center pointer-events-none select-none overflow-hidden"
     >
-      <div className="w-full max-w-[1640px] mx-auto flex flex-col lg:flex-row lg:items-start lg:justify-center gap-6 sm:gap-7 lg:gap-10 xl:gap-14">
+      <div className="w-full max-w-[1640px] mx-auto flex flex-col lg:flex-row lg:items-start lg:justify-center gap-10 sm:gap-14 lg:gap-[52px] min-[1180px]:gap-[120px] xl:gap-[168px]">
         {/* Left side: Both giant identical headlines top-aligned flush with the form's top border */}
         <div className="shrink-0 text-center lg:text-left lg:-mt-[0.05em]">
           <motion.h2
@@ -750,9 +876,37 @@ const MessageShowcaseScene: React.FC<{
               delay: reducedMotion ? 0 : 0.06,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.9rem,5.1vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap"
+            className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.65rem,4.9vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap"
           >
-            {copy.headline}
+            <motion.span
+              className={
+                reducedMotion
+                  ? 'inline-block text-white'
+                  : 'inline-block bg-clip-text text-transparent py-[0.16em] -my-[0.16em]'
+              }
+              style={
+                reducedMotion
+                  ? undefined
+                  : {
+                      backgroundImage:
+                        'linear-gradient(110deg, #ffffff 0%, #ffffff 39%, #9ca3af 46%, #ffffff 50%, #ffffff 53%, #9ca3af 57%, #ffffff 64%, #ffffff 100%)',
+                      backgroundSize: '300% 100%',
+                    }
+              }
+              initial={reducedMotion ? undefined : { backgroundPosition: '100% 0%' }}
+              animate={reducedMotion ? undefined : { backgroundPosition: '0% 0%' }}
+              transition={
+                reducedMotion
+                  ? undefined
+                  : {
+                      duration: 0.95,
+                      delay: 1.2,
+                      ease: [0.32, 0, 0.2, 1],
+                    }
+              }
+            >
+              {copy.headline}
+            </motion.span>
           </motion.h2>
           <motion.p
             initial={reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 64 }}
@@ -762,9 +916,37 @@ const MessageShowcaseScene: React.FC<{
               delay: reducedMotion ? 0 : 0.32,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.9rem,5.1vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap mt-[0.5em]"
+            className="text-[clamp(2.1rem,8.4vw,4.6rem)] lg:text-[clamp(2.65rem,4.9vw,6.75rem)] font-bold tracking-[-0.035em] text-white leading-[0.98] whitespace-nowrap mt-[0.5em]"
           >
-            {copy.subtitle}
+            <motion.span
+              className={
+                reducedMotion
+                  ? 'inline-block text-white'
+                  : 'inline-block bg-clip-text text-transparent py-[0.16em] -my-[0.16em]'
+              }
+              style={
+                reducedMotion
+                  ? undefined
+                  : {
+                      backgroundImage:
+                        'linear-gradient(110deg, #ffffff 0%, #ffffff 39%, #9ca3af 46%, #ffffff 50%, #ffffff 53%, #9ca3af 57%, #ffffff 64%, #ffffff 100%)',
+                      backgroundSize: '300% 100%',
+                    }
+              }
+              initial={reducedMotion ? undefined : { backgroundPosition: '100% 0%' }}
+              animate={reducedMotion ? undefined : { backgroundPosition: '0% 0%' }}
+              transition={
+                reducedMotion
+                  ? undefined
+                  : {
+                      duration: 0.95,
+                      delay: 1.42,
+                      ease: [0.32, 0, 0.2, 1],
+                    }
+              }
+            >
+              {copy.subtitle}
+            </motion.span>
           </motion.p>
         </div>
 
@@ -823,16 +1005,535 @@ const MessageShowcaseScene: React.FC<{
                 </div>
               </div>
 
-              {/* Submit button (visual replica, locked) */}
+              {/* Submit button (visual replica with animated cursor hover & click feedback) */}
               <div className="pt-1 sm:pt-2">
-                <div className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 sm:py-3.5 text-sm font-semibold text-black bg-white rounded-lg shadow-lg">
+                <motion.div
+                  ref={submitBtnRef}
+                  animate={
+                    isClickingBtn
+                      ? { scale: 0.965, backgroundColor: '#d4d4d8' }
+                      : isHoveringBtn
+                        ? { scale: 1, backgroundColor: '#e4e4e7' }
+                        : { scale: 1, backgroundColor: '#ffffff' }
+                  }
+                  transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 sm:py-3.5 text-sm font-semibold text-black bg-white rounded-lg shadow-lg"
+                >
                   <span>{copy.submitBtn}</span>
                   <Send className="w-4 h-4" />
-                </div>
+                </motion.div>
               </div>
             </div>
           </div>
         </motion.div>
+      </div>
+
+      {/* Animated showreel cursor: glides onto submit button at end of Scene 03 and clicks */}
+      {cursorReady && !reducedMotion && (
+        <motion.div
+          aria-hidden="true"
+          style={{ x: cursorX, y: cursorY }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+          className="pointer-events-none select-none absolute left-0 top-0 z-20"
+        >
+          {/* Crisp dark ripple ring tailored for the white button surface */}
+          {showRipple && (
+            <motion.span
+              initial={{ scale: 0.2, opacity: 0.6 }}
+              animate={{ scale: 1.8, opacity: 0 }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute left-0 top-0 w-7 h-7 -ml-3.5 -mt-3.5 rounded-full border border-black/50"
+            />
+          )}
+
+          <motion.div
+            animate={
+              isClickingBtn
+                ? { scale: 0.85, y: 1 }
+                : { scale: 1, y: 0 }
+            }
+            transition={{ duration: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)] origin-top-left"
+          >
+            {isHoveringBtn ? <HandCursorSvg /> : <ArrowCursorSvg />}
+          </motion.div>
+        </motion.div>
+      )}
+    </motion.div>
+  );
+};
+
+type DeviceShot = 'monitor' | 'tablet' | 'laptop' | 'phone';
+
+const DEVICE_SCENE_CONTENT: Record<
+  Language,
+  {
+    url: string;
+    contactHeading: string;
+    addressLabel: string;
+    phoneLabel: string;
+    emailLabel: string;
+  }
+> = {
+  pl: {
+    url: 'www.twoja-strona.pl',
+    contactHeading: 'kontakt:',
+    addressLabel: 'adres:',
+    phoneLabel: 'telefon:',
+    emailLabel: 'email:',
+  },
+  en: {
+    url: 'www.your-website.com',
+    contactHeading: 'contact:',
+    addressLabel: 'address:',
+    phoneLabel: 'phone:',
+    emailLabel: 'email:',
+  },
+};
+
+const PHONE_SCROLL_OFFSET = 4600;
+
+/**
+ * Scene 04 — Instant hard-cut montage of Monitor -> Tablet -> Laptop -> Phone
+ * around a single fixed, unmoving URL bar anchor ("www.twoja-strona.pl"),
+ * ending with a phone scroll-down revealing the contact section.
+ */
+const DevicesShowcaseScene: React.FC<{
+  language: Language;
+  reducedMotion: boolean;
+  onComplete?: () => void;
+}> = ({ language, reducedMotion, onComplete }) => {
+  const copy = DEVICE_SCENE_CONTENT[language];
+  const [shot, setShot] = useState<DeviceShot>(
+    reducedMotion ? 'phone' : 'monitor'
+  );
+  const [phoneScrolled, setPhoneScrolled] = useState(reducedMotion);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setShot('phone');
+      setPhoneScrolled(true);
+      onCompleteRef.current?.();
+      return;
+    }
+
+    setShot('monitor');
+    setPhoneScrolled(false);
+
+    const tTablet = window.setTimeout(() => setShot('tablet'), 780);
+    const tLaptop = window.setTimeout(() => setShot('laptop'), 1540);
+    const tPhone = window.setTimeout(() => setShot('phone'), 2300);
+    const tScroll = window.setTimeout(() => setPhoneScrolled(true), 3050);
+    const tComplete = window.setTimeout(() => onCompleteRef.current?.(), 3800);
+
+    return () => {
+      window.clearTimeout(tTablet);
+      window.clearTimeout(tLaptop);
+      window.clearTimeout(tPhone);
+      window.clearTimeout(tScroll);
+      window.clearTimeout(tComplete);
+    };
+  }, [reducedMotion]);
+
+  return (
+    <motion.div
+      key="scene-devices"
+      initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }}
+      className="absolute inset-0 w-full h-full bg-[#050505] pt-[70px] sm:pt-[80px] flex flex-col items-center overflow-hidden pointer-events-none select-none"
+    >
+      {/* Shared fixed URL anchor band — the link stays at these exact coordinates across every device */}
+      <div className="relative w-full h-[64px] sm:h-[72px] mt-[clamp(124px,32vh,290px)] shrink-0 scale-[0.85] origin-center">
+        {/* Persistent fixed Lock + URL layer — never unmounts, never moves, never resizes */}
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-6">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <Lock
+              className="w-[17px] h-[17px] sm:w-[21px] sm:h-[21px] md:w-[23px] md:h-[23px] text-[#9ca3af] shrink-0"
+              strokeWidth={2.05}
+            />
+            <span className="text-[18px] sm:text-[22px] md:text-[25px] text-white font-medium tracking-tight whitespace-nowrap">
+              {copy.url}
+            </span>
+          </div>
+        </div>
+
+        {/* 1. MONITOR — wide zoomed upper edge around the fixed link */}
+        {shot === 'monitor' && (
+          <div
+            key="shot-monitor"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[calc(100%-12px)] sm:w-[calc(100%-36px)] max-w-[1460px] h-[70px] sm:h-[86px]"
+          >
+            {/* Top bezel + webcam pinhole + browser tab bar anchored strictly above address bar */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[16px] sm:rounded-t-[20px] border-t-[2.5px] border-x-[2.5px] border-[#303038] bg-[#0b0b0e] pt-4 sm:pt-5 px-3 sm:px-5 shadow-[0_-14px_75px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-12 right-12 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+              <div className="w-[7px] h-[7px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#24242b] ring-1 ring-white/15 mx-auto mb-3.5" />
+              <div className="rounded-t-[9px] sm:rounded-t-[10px] bg-[#050507] border-t border-x border-white/[0.08] h-[40px] sm:h-[48px] px-3.5 sm:px-5 flex items-end gap-3 border-b border-white/[0.06]">
+                <div className="h-[33px] sm:h-[39px] w-[172px] sm:w-[216px] px-4 rounded-t-[9px] bg-[#111114] border-t border-x border-white/[0.08] flex items-center gap-3 -mb-px">
+                  <span className="w-3 h-3 rounded-full bg-[#3f3f46] shrink-0" />
+                  <span className="h-2.5 w-24 sm:w-28 rounded-full bg-white/15" />
+                </div>
+                <Plus className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#52525b] mb-2.5" strokeWidth={1.8} />
+              </div>
+            </div>
+
+            {/* Middle slice — full-width monitor address bar centered directly behind fixed URL */}
+            <div className="h-full border-x-[2.5px] border-[#303038] bg-[#0b0b0e] px-3 sm:px-5">
+              <div className="h-full bg-[#0d0d10] border-x border-b border-white/[0.06] px-3.5 sm:px-6 flex items-center gap-3.5 sm:gap-5">
+                <div className="hidden sm:flex items-center gap-2.5 text-[#52525b] shrink-0">
+                  <ChevronLeft className="w-6 h-6" strokeWidth={1.7} />
+                  <ChevronRight className="w-6 h-6 opacity-40" strokeWidth={1.7} />
+                  <RotateCw className="w-5 h-5 ml-1" strokeWidth={1.7} />
+                </div>
+                <div className="flex-1 h-[50px] sm:h-[60px] rounded-full bg-[#151519] border border-white/[0.1]" />
+              </div>
+            </div>
+
+            {/* Light website extending cleanly down to the bottom edge of the showreel */}
+            <div className="absolute inset-x-0 top-full border-x-[2.5px] border-[#303038] bg-[#0b0b0e] px-3 sm:px-5">
+              <div className="h-[140vh] bg-[#fafafa] border-x border-black/[0.06] px-7 sm:px-14 pt-9 space-y-10">
+                <div className="flex items-center justify-between">
+                  <div className="w-36 sm:w-44 h-3.5 rounded-full bg-black/[0.2]" />
+                  <div className="hidden sm:flex gap-7">
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                  </div>
+                </div>
+                <div className="space-y-4 max-w-[620px] pt-4">
+                  <div className="w-4/5 h-8 sm:h-10 rounded-full bg-black/[0.12]" />
+                  <div className="w-3/5 h-8 sm:h-10 rounded-full bg-black/[0.08]" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+                  <div className="h-44 sm:h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 2. TABLET — symmetric thicker rounded glass bezel zoomed close around the fixed link */}
+        {shot === 'tablet' && (
+          <div
+            key="shot-tablet"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[calc(100%-12px)] sm:w-[calc(100%-36px)] max-w-[1500px] h-[76px] sm:h-[94px]"
+          >
+            {/* Top rounded glass bezel & front camera */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[40px] sm:rounded-t-[52px] border-t-[3px] border-x-[3px] border-[#36363f] bg-[#0c0c0f] pt-6 sm:pt-8 px-4 sm:px-7 shadow-[0_-14px_75px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-14 right-14 h-px bg-gradient-to-r from-transparent via-white/28 to-transparent" />
+              <div className="flex items-center justify-center gap-3 mb-5 sm:mb-6">
+                <span className="w-[6px] h-[6px] sm:w-[7px] sm:h-[7px] rounded-full bg-[#1f1f24]" />
+                <span className="w-[10px] h-[10px] sm:w-[12px] sm:h-[12px] rounded-full bg-[#24242b] ring-1 ring-white/15" />
+                <span className="w-[6px] h-[6px] sm:w-[7px] sm:h-[7px] rounded-full bg-transparent" />
+              </div>
+              <div className="rounded-t-[14px] sm:rounded-t-[18px] h-[10px] sm:h-[12px] bg-[#0e0e12] border-t border-x border-white/[0.08]" />
+            </div>
+
+            {/* Middle slice — full-width tablet address bar centered behind fixed URL */}
+            <div className="h-full border-x-[3px] border-[#36363f] bg-[#0c0c0f] px-4 sm:px-7">
+              <div className="h-full bg-[#0e0e12] border-x border-b border-white/[0.06] px-4 sm:px-6 flex items-center gap-3.5 sm:gap-5">
+                <div className="hidden sm:flex items-center gap-2.5 text-[#71717a] shrink-0">
+                  <ChevronLeft className="w-6 h-6" strokeWidth={1.8} />
+                  <ChevronRight className="w-6 h-6 opacity-35" strokeWidth={1.8} />
+                </div>
+                <div className="flex-1 h-[54px] sm:h-[66px] rounded-[13px] sm:rounded-[16px] bg-[#17171c] border border-white/[0.1]" />
+                <RotateCw className="hidden sm:block w-5 h-5 sm:w-6 sm:h-6 text-[#71717a] shrink-0" strokeWidth={1.8} />
+              </div>
+            </div>
+
+            {/* Light website extending cleanly down to the bottom edge of the showreel */}
+            <div className="absolute inset-x-0 top-full border-x-[3px] border-[#36363f] bg-[#0c0c0f] px-4 sm:px-7">
+              <div className="h-[140vh] bg-[#fafafa] border-x border-black/[0.06] px-8 sm:px-14 pt-9 space-y-9">
+                <div className="flex items-center justify-between">
+                  <div className="w-36 sm:w-48 h-3.5 rounded-full bg-black/[0.2]" />
+                  <div className="hidden sm:flex gap-6">
+                    <div className="w-14 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-14 h-2.5 rounded-full bg-black/[0.12]" />
+                  </div>
+                </div>
+                <div className="space-y-3.5 max-w-[540px] pt-3">
+                  <div className="w-5/6 h-8 rounded-full bg-black/[0.12]" />
+                  <div className="w-2/3 h-8 rounded-full bg-black/[0.08]" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+                  <div className="h-44 sm:h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. LAPTOP — metallic lid & bold centered notch zoomed close around the fixed link */}
+        {shot === 'laptop' && (
+          <div
+            key="shot-laptop"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[calc(100%-10px)] sm:w-[calc(100%-28px)] max-w-[1580px] h-[80px] sm:h-[100px]"
+          >
+            {/* Top metallic lid & centered camera notch */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[28px] sm:rounded-t-[36px] border-t-[3px] border-x-[3px] border-[#3c3c46] bg-[#09090c] pt-3 sm:pt-4 px-3 sm:px-5 shadow-[0_-14px_75px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-14 right-14 h-px bg-gradient-to-r from-transparent via-white/32 to-transparent" />
+              <div className="rounded-t-[16px] sm:rounded-t-[20px] bg-[#060608] border-t border-x border-white/[0.08] flex justify-center">
+                <div className="w-[138px] sm:w-[196px] h-[22px] sm:h-[30px] rounded-b-[14px] sm:rounded-b-[17px] bg-[#0d0d10] border-x border-b border-white/[0.06] flex items-center justify-center">
+                  <span className="w-[7px] h-[7px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#24242b] ring-1 ring-white/15" />
+                </div>
+              </div>
+            </div>
+
+            {/* Middle slice — full-width laptop address bar centered behind fixed URL */}
+            <div className="h-full border-x-[3px] border-[#3c3c46] bg-[#09090c] px-3 sm:px-5">
+              <div className="h-full bg-[#0d0d11] border-x border-b border-white/[0.06] px-4 sm:px-7 flex items-center gap-3.5 sm:gap-5">
+                <div className="hidden md:flex items-center gap-2.5 shrink-0">
+                  <span className="w-4 h-4 rounded-full bg-[#27272a]" />
+                  <span className="w-4 h-4 rounded-full bg-[#27272a]" />
+                  <span className="w-4 h-4 rounded-full bg-[#27272a]" />
+                </div>
+                <div className="hidden sm:flex items-center gap-2 text-[#52525b] shrink-0">
+                  <ChevronLeft className="w-6 h-6" strokeWidth={1.8} />
+                  <ChevronRight className="w-6 h-6 opacity-40" strokeWidth={1.8} />
+                </div>
+                <div className="flex-1 h-[56px] sm:h-[70px] rounded-[12px] sm:rounded-[15px] bg-[#16161b] border border-white/[0.1]" />
+                <RotateCw className="hidden sm:block w-5 h-5 sm:w-6 sm:h-6 text-[#71717a] shrink-0" strokeWidth={1.8} />
+              </div>
+            </div>
+
+            {/* Light website extending cleanly down to the bottom edge of the showreel */}
+            <div className="absolute inset-x-0 top-full border-x-[3px] border-[#3c3c46] bg-[#09090c] px-3 sm:px-5">
+              <div className="h-[140vh] bg-[#fafafa] border-x border-black/[0.06] px-8 sm:px-14 pt-9 space-y-10">
+                <div className="flex items-center justify-between">
+                  <div className="w-40 sm:w-48 h-3.5 rounded-full bg-black/[0.2]" />
+                  <div className="hidden sm:flex gap-7">
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                    <div className="w-16 h-2.5 rounded-full bg-black/[0.12]" />
+                  </div>
+                </div>
+                <div className="space-y-4 max-w-[660px] pt-3">
+                  <div className="w-4/5 h-9 rounded-full bg-black/[0.12]" />
+                  <div className="w-1/2 h-9 rounded-full bg-black/[0.08]" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+                  <div className="h-44 sm:h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                  <div className="hidden sm:block h-56 rounded-2xl bg-[#f1f1f4] border border-black/[0.06]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 4. PHONE — zoomed upper smartphone fragment around the fixed link with scroll-down contact reveal */}
+        {shot === 'phone' && (
+          <div
+            key="shot-phone"
+            className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 w-[calc(100%-16px)] max-w-[360px] sm:max-w-[440px] md:max-w-[490px] h-[64px] sm:h-[74px]"
+          >
+            {/* Top bezel + Dynamic Island + status bar */}
+            <div className="absolute inset-x-0 bottom-full rounded-t-[46px] sm:rounded-t-[56px] border-t-[2.5px] sm:border-t-[3px] border-x-[2.5px] sm:border-x-[3px] border-[#3d3d46] bg-[#0b0b0e] pt-[12px] sm:pt-[14px] px-[10px] sm:px-[14px] shadow-[0_-16px_75px_rgba(0,0,0,0.92)]">
+              <div className="pointer-events-none absolute top-0 left-14 right-14 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+              <div className="rounded-t-[36px] sm:rounded-t-[44px] bg-[#0b0b0f] border-t border-x border-white/[0.08] overflow-hidden">
+                <div className="relative h-[46px] sm:h-[52px] px-7 sm:px-9 flex items-center justify-between">
+                  <span className="text-[12.5px] sm:text-[14px] font-semibold text-white/85 tabular-nums">
+                    9:41
+                  </span>
+                  <div className="absolute left-1/2 -translate-x-1/2 top-[11px] sm:top-[12px] w-[88px] sm:w-[112px] h-[24px] sm:h-[28px] rounded-full bg-[#020203] border border-white/[0.07] flex items-center justify-end pr-2.5 sm:pr-3">
+                    <span className="w-[6.5px] h-[6.5px] sm:w-[8px] sm:h-[8px] rounded-full bg-[#1a1a22] ring-1 ring-white/12" />
+                  </div>
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <div className="flex items-end gap-[2px] h-[10px] sm:h-[12px]">
+                      <span className="w-[2px] sm:w-[2.5px] h-[3.5px] rounded-[0.5px] bg-white/75" />
+                      <span className="w-[2px] sm:w-[2.5px] h-[5.5px] rounded-[0.5px] bg-white/75" />
+                      <span className="w-[2px] sm:w-[2.5px] h-[8px] rounded-[0.5px] bg-white/75" />
+                      <span className="w-[2px] sm:w-[2.5px] h-[10px] sm:h-[12px] rounded-[0.5px] bg-white/75" />
+                    </div>
+                    <div className="w-[18px] sm:w-[22px] h-[9.5px] sm:h-[11.5px] rounded-[2px] border border-white/60 p-[1.5px] flex items-center">
+                      <span className="w-full h-full rounded-[1px] bg-white/80" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Middle slice — mobile browser address bar centered directly behind fixed URL */}
+            <div className="relative h-full border-x-[2.5px] sm:border-x-[3px] border-[#3d3d46] bg-[#0b0b0e] px-[10px] sm:px-[14px]">
+              {/* Side mute button hint */}
+              <div className="pointer-events-none absolute -left-[5px] sm:-left-[6px] top-[22px] w-[3px] h-[26px] rounded-l-sm bg-[#34343c]" />
+
+              <div className="h-full bg-[#0d0d11] border-x border-b border-white/[0.07] px-3 sm:px-5 flex items-center">
+                <div className="w-full h-[46px] sm:h-[54px] rounded-[12px] sm:rounded-[14px] bg-[#17171d] border border-white/[0.1] px-3 sm:px-4 flex items-center justify-end">
+                  <RotateCw className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#71717a] shrink-0" strokeWidth={1.85} />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom slice — scrollable phone viewport revealing contact details */}
+            <div className="absolute inset-x-0 top-full border-x-[2.5px] sm:border-x-[3px] border-[#3d3d46] bg-[#0b0b0e] px-[10px] sm:px-[14px]">
+              {/* Side volume & power button hints */}
+              <div className="pointer-events-none absolute -left-[5px] sm:-left-[6px] top-[10px] w-[3px] h-[44px] rounded-l-sm bg-[#34343c]" />
+              <div className="pointer-events-none absolute -right-[5px] sm:-right-[6px] top-[2px] w-[3px] h-[54px] rounded-r-sm bg-[#34343c]" />
+
+              <div className="relative h-[140vh] overflow-hidden bg-[#fafafa] border-x border-black/[0.08]">
+                <motion.div
+                  initial={reducedMotion ? { y: -PHONE_SCROLL_OFFSET } : { y: 0 }}
+                  animate={{ y: phoneScrolled ? -PHONE_SCROLL_OFFSET : 0 }}
+                  transition={{
+                    duration: reducedMotion ? 0 : 0.7,
+                    ease: 'linear',
+                  }}
+                  className="w-full"
+                >
+                  {/* Long multi-section minimalist light website scrolled rapidly past before reaching contact */}
+                  <div
+                    style={{ height: PHONE_SCROLL_OFFSET }}
+                    className="px-5 sm:px-7 pt-6 pb-8 flex flex-col justify-between border-b border-black/[0.08]"
+                  >
+                    {/* Section 1: Header + Hero */}
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between">
+                        <div className="w-20 h-2.5 rounded-full bg-black/[0.22]" />
+                        <div className="flex gap-1.5">
+                          <span className="w-5 h-[1.5px] bg-black/[0.35]" />
+                          <span className="w-5 h-[1.5px] bg-black/[0.35]" />
+                        </div>
+                      </div>
+                      <div className="space-y-2.5 pt-3">
+                        <div className="w-4/5 h-4 rounded-full bg-black/[0.18]" />
+                        <div className="w-3/5 h-4 rounded-full bg-black/[0.12]" />
+                        <div className="w-2/3 h-2.5 rounded-full bg-black/[0.08] mt-1" />
+                      </div>
+                      <div className="w-full h-36 rounded-xl bg-[#f1f1f4] border border-black/[0.07]" />
+                      <div className="w-28 h-8 rounded-full bg-black/[0.14]" />
+                    </div>
+
+                    {/* Repeated varied sections filling the 4600px scroll track for fast visual cadence */}
+                    {[0, 1].map((blockIdx) => (
+                      <React.Fragment key={blockIdx}>
+                        {/* Highlight stats row */}
+                        <div className="grid grid-cols-3 gap-2.5 pt-6 border-t border-black/[0.06]">
+                          <div className="h-16 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                          <div className="h-16 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                          <div className="h-16 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                        </div>
+
+                        {/* 2-column feature cards */}
+                        <div className="space-y-3 pt-6 border-t border-black/[0.06]">
+                          <div className="w-1/3 h-2.5 rounded-full bg-black/[0.16]" />
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="h-28 rounded-lg bg-[#f1f1f4] border border-black/[0.06]" />
+                            <div className="h-28 rounded-lg bg-[#f1f1f4] border border-black/[0.06]" />
+                          </div>
+                          <div className="space-y-2 pt-1">
+                            <div className="w-full h-2.5 rounded-full bg-black/[0.09]" />
+                            <div className="w-5/6 h-2.5 rounded-full bg-black/[0.07]" />
+                          </div>
+                        </div>
+
+                        {/* Editorial showcase banner */}
+                        <div className="space-y-3.5 pt-6 border-t border-black/[0.06]">
+                          <div className="w-2/5 h-2.5 rounded-full bg-black/[0.16]" />
+                          <div className="w-full h-44 rounded-xl bg-[#e9e9ee] border border-black/[0.07]" />
+                          <div className="space-y-2">
+                            <div className="w-3/4 h-2.5 rounded-full bg-black/[0.1]" />
+                            <div className="w-1/2 h-2.5 rounded-full bg-black/[0.07]" />
+                          </div>
+                        </div>
+
+                        {/* Split media + text */}
+                        <div className="grid grid-cols-5 gap-3 pt-6 border-t border-black/[0.06] items-center">
+                          <div className="col-span-2 h-28 rounded-lg bg-[#ededf1] border border-black/[0.06]" />
+                          <div className="col-span-3 space-y-2.5">
+                            <div className="w-4/5 h-3 rounded-full bg-black/[0.16]" />
+                            <div className="w-full h-2 rounded-full bg-black/[0.09]" />
+                            <div className="w-5/6 h-2 rounded-full bg-black/[0.08]" />
+                            <div className="w-2/3 h-2 rounded-full bg-black/[0.07]" />
+                          </div>
+                        </div>
+
+                        {/* 2-column gallery cards */}
+                        <div className="space-y-3 pt-6 border-t border-black/[0.06]">
+                          <div className="w-1/2 h-2.5 rounded-full bg-black/[0.16]" />
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="h-36 rounded-xl bg-[#ececf1] border border-black/[0.07]" />
+                            <div className="h-36 rounded-xl bg-[#f1f1f4] border border-black/[0.06]" />
+                          </div>
+                        </div>
+
+                        {/* Full-width quote/callout band */}
+                        <div className="rounded-xl bg-[#f2f2f6] border border-black/[0.06] p-5 space-y-2.5">
+                          <div className="w-full h-3 rounded-full bg-black/[0.14]" />
+                          <div className="w-4/5 h-3 rounded-full bg-black/[0.1]" />
+                          <div className="w-1/3 h-2 rounded-full bg-black/[0.08] mt-2" />
+                        </div>
+
+                        {/* Stacked rows */}
+                        <div className="space-y-2.5 pt-6 border-t border-black/[0.06]">
+                          <div className="w-2/5 h-2.5 rounded-full bg-black/[0.16] mb-1" />
+                          <div className="w-full h-12 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                          <div className="w-full h-12 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                          <div className="w-full h-12 rounded-lg bg-[#f4f4f7] border border-black/[0.05]" />
+                        </div>
+                      </React.Fragment>
+                    ))}
+                  </div>
+
+                  {/* Scrolled Contact Section — full phone viewport layout, unified font */}
+                  <div className="min-h-[140vh] px-6 sm:px-9 pt-8 sm:pt-11 pb-24">
+                    <div className="w-full flex flex-col">
+                      <p className="text-[30px] sm:text-[36px] font-bold tracking-tight text-[#09090b] leading-none mb-5 sm:mb-7">
+                        {copy.contactHeading}
+                      </p>
+                      <div className="w-full border-t border-black/[0.1] divide-y divide-black/[0.08]">
+                        <div className="py-4 sm:py-5 flex flex-col gap-1">
+                          <span className="text-[#71717a] text-[13px] sm:text-[14.5px] font-normal">
+                            {copy.addressLabel}
+                          </span>
+                          <span className="text-[#09090b] text-[18px] sm:text-[21px] font-medium leading-snug">
+                            Rzeszów
+                          </span>
+                        </div>
+                        <div className="py-4 sm:py-5 flex flex-col gap-1">
+                          <span className="text-[#71717a] text-[13px] sm:text-[14.5px] font-normal">
+                            {copy.phoneLabel}
+                          </span>
+                          <span className="text-[#09090b] text-[18px] sm:text-[21px] font-medium tabular-nums leading-snug">
+                            733 109 905
+                          </span>
+                        </div>
+                        <div className="py-4 sm:py-5 flex flex-col gap-1">
+                          <span className="text-[#71717a] text-[13px] sm:text-[14.5px] font-normal">
+                            {copy.emailLabel}
+                          </span>
+                          <span className="text-[#09090b] text-[17px] sm:text-[20px] font-medium leading-snug whitespace-nowrap">
+                            bartoszbator08@gmail.com
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* Subtle scrollbar indicator gliding down inside phone screen */}
+                {!reducedMotion && (
+                  <motion.div
+                    animate={{ y: phoneScrolled ? 280 : 10 }}
+                    transition={{ duration: 0.7, ease: 'linear' }}
+                    className="pointer-events-none absolute right-[6px] top-0 w-[3px] h-[52px] rounded-full bg-black/25"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </motion.div>
   );
@@ -841,6 +1542,7 @@ const MessageShowcaseScene: React.FC<{
 export const HeroShowreel: React.FC<HeroShowreelProps> = ({
   language,
   onTypingComplete,
+  onShowreelComplete,
 }) => {
   const targetPhrase = SEARCH_CONTENT[language].phrase;
   const [scene, setScene] = useState<SceneId>('search');
@@ -875,7 +1577,7 @@ export const HeroShowreel: React.FC<HeroShowreelProps> = ({
     if (prefersReduced) {
       setQuery(targetPhrase);
       setIsActivelyTyping(false);
-      setScene('message');
+      setScene('devices');
       onTypingCompleteRef.current?.();
       return;
     }
@@ -904,8 +1606,8 @@ export const HeroShowreel: React.FC<HeroShowreelProps> = ({
 
       const delay =
         nextChar === ' '
-          ? 78 + Math.random() * 39
-          : 38 + Math.random() * 37;
+          ? 65 + Math.random() * 33
+          : 32 + Math.random() * 31;
       timerRef.current = window.setTimeout(typeNext, delay);
     };
 
@@ -1043,6 +1745,18 @@ export const HeroShowreel: React.FC<HeroShowreelProps> = ({
           <MessageShowcaseScene
             language={language}
             reducedMotion={reducedMotion}
+            onSubmitClick={() => setScene('devices')}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Scene 04 — Rapid device montage (monitor -> tablet -> laptop -> phone + scroll contact) */}
+      <AnimatePresence>
+        {scene === 'devices' && (
+          <DevicesShowcaseScene
+            language={language}
+            reducedMotion={reducedMotion}
+            onComplete={onShowreelComplete}
           />
         )}
       </AnimatePresence>

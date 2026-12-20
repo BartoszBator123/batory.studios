@@ -21,6 +21,19 @@ export default function App() {
 
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [cookieModalOpen, setCookieModalOpen] = useState(false);
+  const [showreelComplete, setShowreelComplete] = useState(false);
+  const [hasScrolled, setHasScrolled] = useState(false);
+
+  useEffect(() => {
+    const checkScroll = () => {
+      if (window.scrollY > 20) {
+        setHasScrolled(true);
+      }
+    };
+    checkScroll();
+    window.addEventListener('scroll', checkScroll, { passive: true });
+    return () => window.removeEventListener('scroll', checkScroll);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -33,16 +46,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#ededed] font-sans antialiased selection:bg-white selection:text-black relative overflow-x-hidden w-full">
-      {/* Top Bar Navigation: Brand & Nav links shifted to the left, no contact button */}
+      {/* Top Bar Navigation: hidden during showreel until scroll or showreel completion */}
       <Navbar
         language={language}
         onLanguageChange={setLanguage}
+        visible={showreelComplete || hasScrolled}
       />
 
       <main className="w-full overflow-x-hidden">
-        {/* HERO SECTION: Showreel Scene 01 (Google Search) */}
+        {/* HERO SECTION: Showreel Scene 01–04 */}
         <section className="relative w-full h-[100dvh] min-h-[500px] flex items-center justify-center overflow-hidden">
-          <HeroShowreel language={language} />
+          <HeroShowreel
+            language={language}
+            onShowreelComplete={() => setShowreelComplete(true)}
+          />
         </section>
 
         {/* 1. Sekcja: O mnie (Czysta prezentacja o mnie bez filozofii inżynierii) */}
